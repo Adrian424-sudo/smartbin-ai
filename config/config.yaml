@@ -1,0 +1,210 @@
+# ============================================================
+#  SmartBin AI — Configuración Central del Proyecto
+#  Contenedor Inteligente de Clasificación de Residuos Escolares
+# ============================================================
+
+project:
+  name: "SmartBin AI"
+  version: "1.0.0"
+  description: "Sistema de clasificación de residuos escolares con IA"
+  device: "cpu"   # Cambiar a "cuda" si se instala GPU en el futuro
+
+# ------------------------------------------------------------
+#  DATASET
+# ------------------------------------------------------------
+dataset:
+  root: "dataset"
+  raw_dir: "dataset/raw"
+  processed_dir: "dataset/processed"
+  augmented_dir: "dataset/augmented"
+  stats_dir: "dataset/stats"
+  annotated_dir: "dataset/annotated"
+
+  # Split estratificado
+  split:
+    train: 0.70
+    val:   0.15
+    test:  0.15
+    seed:  42
+
+  # Imagen
+  image_size: 224          # EfficientNet-B4 input
+  detection_size: 512      # EfficientDet input
+  extensions: [".jpg", ".jpeg", ".png", ".webp", ".bmp"]
+
+  # Categorías principales → contenedor
+  categories:
+    organico:
+      id: 0
+      label: "Orgánico"
+      bin_color: "#2d6a4f"       # Verde
+      bin_emoji: "🟢"
+      recommendation: "Depósita en el contenedor VERDE. Se convierte en composta."
+      labels:
+        - restos_comida
+        - cascara_fruta
+        - servilleta_sucia
+        - poso_cafe
+        - bolsa_te
+        - restos_sandwich
+
+    reciclable:
+      id: 1
+      label: "Reciclable"
+      bin_color: "#f4a261"       # Amarillo/naranja
+      bin_emoji: "🟡"
+      recommendation: "Depósita en el contenedor AMARILLO. Asegúrate de que esté limpio y seco."
+      labels:
+        - botella_plastico
+        - vaso_plastico
+        - bolsa_plastico_limpia
+        - lata_aluminio
+        - botella_vidrio
+        - papel_limpio
+        - carton
+        - cuaderno_viejo
+        - revista
+
+    no_reciclable:
+      id: 2
+      label: "No Reciclable"
+      bin_color: "#343a40"       # Negro/gris
+      bin_emoji: "⚫"
+      recommendation: "Depósita en el contenedor NEGRO. Este residuo va al relleno sanitario."
+      labels:
+        - bolsa_sucia
+        - unicel_vaso
+        - unicel_plato
+        - papel_encerado
+        - popote
+        - vajilla_plastico_sucia
+        - envoltorio_dulce
+        - pañuelo_desechable
+
+# ------------------------------------------------------------
+#  AUGMENTACIÓN
+# ------------------------------------------------------------
+augmentation:
+  target_per_class: 2000    # Objetivo de imágenes por clase post-augmentación
+  techniques:
+    horizontal_flip: true
+    vertical_flip: false
+    rotation_limit: 30
+    brightness_contrast: true
+    hue_saturation: true
+    gaussian_blur: true
+    gaussian_noise: true
+    random_crop: true
+    elastic_transform: false
+    coarse_dropout: true
+    random_shadow: true
+    rgb_shift: true
+    clahe: true
+
+# ------------------------------------------------------------
+#  ENTRENAMIENTO — CLASIFICADOR (EfficientNet-B4)
+# ------------------------------------------------------------
+classifier:
+  backbone: "efficientnet_b4"
+  pretrained: true
+  num_classes: 3
+  dropout: 0.3
+
+  training:
+    epochs: 50
+    batch_size: 16            # CPU-friendly
+    learning_rate: 0.0001
+    weight_decay: 0.0001
+    patience: 10              # Early stopping
+    min_delta: 0.001
+    confidence_threshold: 0.85
+
+  optimizer:
+    name: "AdamW"
+    scheduler: "CosineAnnealingLR"
+    T_max: 50
+
+  paths:
+    checkpoint: "training/checkpoints/classifier_best.pth"
+    export_onnx: "training/exports/classifier.onnx"
+    results: "training/results/classifier"
+
+# ------------------------------------------------------------
+#  ENTRENAMIENTO — DETECTOR (EfficientDet-D2)
+# ------------------------------------------------------------
+detector:
+  model: "efficientdet_d2"
+  num_classes: 3
+  image_size: 512
+  pretrained: true
+
+  training:
+    epochs: 40
+    batch_size: 8             # CPU-friendly
+    learning_rate: 0.00005
+    patience: 8
+    confidence_threshold: 0.85
+    iou_threshold: 0.5
+
+  paths:
+    checkpoint: "training/checkpoints/detector_best.pth"
+    export_onnx: "training/exports/detector.onnx"
+    results: "training/results/detector"
+
+# ------------------------------------------------------------
+#  ENTRENAMIENTO — SEGMENTADOR (SAM2 fine-tune)
+# ------------------------------------------------------------
+segmentor:
+  model: "sam2_hiera_tiny"   # Versión tiny para CPU
+  pretrained_weights: "training/checkpoints/sam2_hiera_tiny.pt"
+
+  training:
+    epochs: 20
+    batch_size: 4
+    learning_rate: 0.00001
+
+  paths:
+    checkpoint: "training/checkpoints/segmentor_best.pth"
+    results: "training/results/segmentor"
+
+# ------------------------------------------------------------
+#  BACKEND API
+# ------------------------------------------------------------
+api:
+  host: "0.0.0.0"
+  port: 8000
+  reload: true
+  workers: 1
+  confidence_threshold: 0.85
+  max_image_size_mb: 10
+  webcam_index: 0            # Índice de la webcam (0 = primera)
+  stream_fps: 15
+
+  cors:
+    origins:
+      - "http://localhost:5173"   # Vite dev server
+      - "http://localhost:3000"
+
+  models:
+    classifier: "backend/models/classifier.onnx"
+    detector:   "backend/models/detector.onnx"
+
+# ------------------------------------------------------------
+#  FRONTEND
+# ------------------------------------------------------------
+frontend:
+  port: 5173
+  api_url: "http://localhost:8000"
+  ws_url: "ws://localhost:8000"
+
+# ------------------------------------------------------------
+#  MÉTRICAS
+# ------------------------------------------------------------
+metrics:
+  report_dir: "training/results"
+  confusion_matrix: true
+  classification_report: true
+  per_class_metrics: true
+  plot_training_curves: true
+  false_positive_examples: 10
+  false_negative_examples: 10

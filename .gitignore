@@ -1,0 +1,62 @@
+# Entorno virtual
+venv/
+env/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Dataset (no subir imágenes al repo)
+dataset/raw/
+dataset/processed/
+dataset/augmented/
+dataset/annotated/
+!dataset/raw/.gitkeep
+!dataset/processed/.gitkeep
+!dataset/augmented/.gitkeep
+
+# Modelos entrenados (son muy grandes)
+training/checkpoints/
+training/exports/
+backend/models/
+sam2_repo/
+
+# Stats generadas
+dataset/stats/*.png
+dataset/stats/*.json
+dataset/stats/*.html
+
+# Logs de entrenamiento
+training/logs/
+training/results/
+
+# Node.js
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Temporales
+*.tmp
+*.temp
